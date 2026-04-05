@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Asistente IA - Evaluación Financiera</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<style>
+body { background: #0f172a; color: white; }
+.container { margin-top: 40px; max-width: 800px; }
+.card { background: #1e293b; border-radius: 15px; }
+textarea { resize: none; }
+pre { background: #020617; padding: 15px; border-radius: 10px; color: #38bdf8; }
+h1 { font-weight: bold; }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<h1 class="text-center mb-4">🤖 Asistente IA Financiero</h1>
+
+<div class="card p-4">
+
+<label>💰 Inversión Inicial</label>
+<input type="number" id="inversion" class="form-control mb-3">
+
+<label>📊 Flujos de Caja (separados por coma)</label>
+<textarea id="flujos" class="form-control mb-3" placeholder="Ej: 1000,1200,1500"></textarea>
+
+<label>📉 Costo de Oportunidad (%)</label>
+<input type="number" id="tasa" class="form-control mb-3">
+
+<label>⏳ Horizonte de Inversión (años)</label>
+<input type="number" id="horizonte" class="form-control mb-3">
+
+<button class="btn btn-info w-100" onclick="evaluar()">Evaluar Proyecto</button>
+
+<h4 class="mt-4">📋 Resultado y Diagnóstico</h4>
+<pre id="resultado"></pre>
+
+</div>
+</div>
+
+<script>
+
+function evaluar(){
+
+let inversion = parseFloat(document.getElementById("inversion").value);
+let flujos = document.getElementById("flujos").value.split(",").map(Number);
+let tasa = parseFloat(document.getElementById("tasa").value)/100;
+let n = flujos.length;
+
+// Validación
+if(!inversion || !flujos.length || !tasa){
+    alert("Completa todos los campos correctamente");
+    return;
+}
+
+// ================= VPN =================
+let vpn = -inversion;
+for(let t=0; t<n; t++){
+    vpn += flujos[t]/Math.pow(1+tasa, t+1);
+}
+
+// ================= TIR =================
+function calcularTIR(cashflows){
+    let tir = 0.1;
+    for(let i=0;i<1000;i++){
+        let npv=0;
+        for(let t=0;t<cashflows.length;t++){
+            npv += cashflows[t]/Math.pow(1+tir,t);
+        }
+        if(Math.abs(npv)<0.0001) break;
+        tir += npv>0 ? 0.001 : -0.001;
+    }
+    return tir;
+}
+
+let tir = calcularTIR([-inversion, ...flujos]);
+
+// ================= TIRM =================
+let vf = 0;
+for(let t=0;t<n;t++){
+    vf += flujos[t]*Math.pow(1+tasa,n-t);
+}
+let tirm = Math.pow(vf/inversion,1/n)-1;
+
+// ================= PRI =================
+let acumulado = 0;
+let pri = "No recupera";
+for(let t=0;t<n;t++){
+    acumulado += flujos[t];
+    if(acumulado >= inversion){
+        pri = t+1;
+        break;
+    }
+}
+
+// ================= PRIA =================
+let acumuladoDesc = 0;
+let pria = "No recupera";
+for(let t=0;t<n;t++){
+    acumuladoDesc += flujos[t]/Math.pow(1+tasa,t+1);
+    if(acumuladoDesc >= inversion){
+        pria = t+1;
+        break;
+    }
+}
+
+// ================= RB/C =================
+let beneficios = 0;
+for(let t=0;t<n;t++){
+    beneficios += flujos[t]/Math.pow(1+tasa,t+1);
+}
+let rbc = beneficios/inversion;
+
+// ================= DIAGNÓSTICO =================
+let decision = "";
+if(vpn > 0 && tir > tasa){
+    decision = "✅ PROYECTO VIABLE (ACEPTAR)";
+} else {
+    decision = "❌ PROYECTO NO VIABLE (RECHAZAR)";
+}
+
+// Interpretación tipo IA
+let interpretacion = "";
+
+if(vpn > 0){
+    interpretacion += "✔ El proyecto genera valor para la empresa.\n";
+}else{
+    interpretacion += "✖ El proyecto destruye valor.\n";
+}
+
+if(tir > tasa){
+    interpretacion += "✔ La rentabilidad supera el costo de oportunidad.\n";
+}else{
+    interpretacion += "✖ La rentabilidad NO supera el costo de oportunidad.\n";
+}
+
+if(rbc > 1){
+    interpretacion += "✔ Los beneficios superan los costos.\n";
+}else{
+    interpretacion += "✖ Los beneficios no justifican la inversión.\n";
+}
+
+let resultado = `
+📊 INDICADORES:
+
+VPN: ${vpn.toFixed(2)}
+TIR: ${(tir*100).toFixed(2)}%
+TIRM: ${(tirm*100).toFixed(2)}%
+PRI: ${pri}
+PRIA: ${pria}
+RB/C: ${rbc.toFixed(2)}
+
+🤖 DIAGNÓSTICO:
+
+${decision}
+
+🧠 ANÁLISIS INTELIGENTE:
+
+${interpretacion}
+
+📌 DATOS ANALIZADOS:
+Costo de oportunidad: ${(tasa*100)}%
+Horizonte: ${n} años
+`;
+
+document.getElementById("resultado").innerText = resultado;
+}
+
+</script>
+
+</body>
+</html>
